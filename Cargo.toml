@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+  # Vendored from MangoDisk (read-only upstream copy). Layout is kept sibling-identical
+  # so their intra-crate `../` path dependencies resolve without any edit.
+  "vendor/mangodisk-core",
+  "vendor/mangodisk-platform",
+  "vendor/mangodisk-privileged-protocol",
+  "vendor/mangodisk-privileged",
+  # Our application.
+  "crates/wsys",
+]
+
+# Mirrors upstream MangoDisk's `[workspace.package]` so vendored crates can keep
+# `version.workspace = true` / `edition.workspace = true` / `license.workspace = true`
+# unchanged. Do NOT diverge these values: divergence turns every future upstream
+# re-sync into a manual patch of the vendored tree.
+[workspace.package]
+version = "2.1.2"
+edition = "2021"
+rust-version = "1.99.0"
+authors = ["harry0703 <harry0703@hotmail.com>"]
+license = "GPL-3.0-only"
+repository = "https://github.com/harry0703/MangoDisk"
+homepage = "https://mangodisk.app"
+
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+
+# Same rationale as upstream: filesystem traversal and content hashing are the hot
+# paths, so keep them optimized even in dev builds.
+[profile.dev.package.mangodisk-core]
+opt-level = 2
+
+[profile.dev.package.mangodisk-platform]
+opt-level = 2
+
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

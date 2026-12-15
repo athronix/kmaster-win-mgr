@@ -1,0 +1,39 @@
+[package]
+name = "wsys"
+description = "win-systemmgr-mcp: Windows system manager exposing MangoDisk capabilities as approval-gated MCP tools"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.0"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "wsys"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wsys"
+path = "src/main.rs"
+
+[dependencies]
+dunce = "1.0"
+mangodisk-core = { path = "../../vendor/mangodisk-core" }
+mangodisk-platform = { path = "../../vendor/mangodisk-platform" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+blake3 = "1.8.7"
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+log = { version = "0.4.34", features = ["std"] }
+tiny_http = { version = "0.12.0", features = ["ssl-rustls"] }
+rcgen = { version = "0.13", features = ["pem"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+  "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+  "Win32_Security",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+  "Win32_System_Com",
+] }

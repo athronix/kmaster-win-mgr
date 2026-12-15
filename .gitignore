@@ -1,0 +1,31 @@
+# Rust / Cargo
+target/
+target-build/
+**/*.rs.bk
+*.pdb
+*.dSYM
+
+# GUI
+gui/node_modules/
+gui/dist/
+
+# 日志与临时文件
+*.log
+build.log
+wsys-open-result.json
+wsys-pages-32.txt
+wsys-sweep-result.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# 数据目录
+data/
+mcp-bundle/
