@@ -140,20 +140,29 @@ validate_nginx_root_path() {
 }
 
 # ---------- .env 读取 ----------
+# 优先级：.env > 环境变量 > 默认值
 # 安全读取单个键，不 echo 密钥内容到日志的调用方需自行处理
 env_get() {
   local file="$1" key="$2" default="${3:-}"
-  [[ -f "$file" ]] || { printf '%s' "$default"; return 0; }
-  local line
-  line="$(grep -E "^[[:space:]]*${key}[[:space:]]*=" "$file" | tail -n1 || true)"
-  [[ -n "$line" ]] || { printf '%s' "$default"; return 0; }
-  local val="${line#*=}"
-  val="${val%$'\r'}"                 # 去掉可能的 CR
-  val="${val#"${val%%[![:space:]]*}"}"  # 去掉行首空白
-  val="${val%"${val##*[![:space:]]}"}"  # 去掉行尾空白（尾随空格会让 httpx 拼出 Invalid URL）
-  val="${val#\"}"; val="${val%\"}"   # 去掉双引号
-  val="${val#\'}"; val="${val%\'}"   # 去掉单引号
-  printf '%s' "${val:-$default}"
+  # 1. 先查 .env
+  if [[ -f "$file" ]]; then
+    local line
+    line="$(grep -E "^[[:space:]]*${key}[[:space:]]*=" "$file" | tail -n1 || true)"
+    if [[ -n "$line" ]]; then
+      local val="${line#*=}"
+      val="${val%$'\r'}"
+      val="${val#"${val%%[![:space:]]*}"}"
+      val="${val%"${val##*[![:space:]]}"}"
+      val="${val#\"}"; val="${val%\"}"
+      val="${val#\'}"; val="${val%\'}"
+      if [[ -n "${val// /}" ]]; then printf '%s' "$val"; return 0; fi
+    fi
+  fi
+  # 2. 再查环境变量
+  local envval="${!key}"
+  if [[ -n "${envval// /}" ]]; then printf '%s' "$envval"; return 0; fi
+  # 3. 都没有，用默认值
+  printf '%s' "$default"
 }
 
 # ---------- 健康探测 ----------

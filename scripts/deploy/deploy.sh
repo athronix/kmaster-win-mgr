@@ -57,7 +57,7 @@ DEF_MODE="$(env_get "$PROJECT_ROOT/.env" DEPLOY_MODE "host")"
 DEF_HOST="$(env_get "$PROJECT_ROOT/.env" DEPLOY_HOST "localhost")"
 DEF_FROM="$(env_get "$PROJECT_ROOT/.env" DEPLOY_FROM "local-repo")"
 DEF_SVC="$(env_get "$PROJECT_ROOT/.env" SERVICE_MODE "nohup")"
-DEF_DIR="$(env_get "$PROJECT_ROOT/.env" DEPLOY_DIR "~/wsys")"
+DEF_DIR="$(env_get "$PROJECT_ROOT/.env" DEPLOY_DIR "${APPDATA:-$HOME/AppData/Roaming}/kmaster-win-mgr")"
 DEF_VERSION="$(env_get "$PROJECT_ROOT/.env" DEPLOY_VERSION "latest")"
 
 MODE="$DEF_MODE"

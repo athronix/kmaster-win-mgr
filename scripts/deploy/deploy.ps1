@@ -87,22 +87,30 @@ if (-not $ScriptDir) { $ScriptDir = (Get-Location).Path }
 $ProjectRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 
 function Get-EnvValue($path, $key, $default = "") {
-    if (-not (Test-Path $path)) { return $default }
-    $found = $default
-    foreach ($line in (Get-Content $path)) {
-        if ($line -match "^\s*$([regex]::Escape($key))\s*=\s*(.*)$") {
-            $v = if ($Matches[1]) { $Matches[1].Trim().Trim('"').Trim("'") } else { "" }
-            if ($v) { $found = $v }   # 取最后一次有效值（对齐 tail -1 语义）
+    # 优先级：.env > 环境变量 > 默认值
+    # 先查 .env，再查环境变量，最后用默认值
+    if (Test-Path $path) {
+        foreach ($line in (Get-Content $path)) {
+            if ($line -match "^\s*$([regex]::Escape($key))\s*=\s*(.*)$") {
+                $v = if ($Matches[1]) { $Matches[1].Trim().Trim('"').Trim("'") } else { "" }
+                if ($v) { return $v }   # .env 有值直接返回
+            }
         }
     }
-    return $found
+    # .env 无值，查环境变量
+    $envVal = [Environment]::GetEnvironmentVariable($key)
+    if ($envVal -and $envVal.Trim()) { return $envVal.Trim() }
+    # 都没有，返回默认值
+    return $default
 }
 
 $RealEnv = Join-Path $ProjectRoot ".env"
+# 默认部署目录：%APPDATA%/kmaster-win-mgr
+$defaultDeployDir = Join-Path $env:APPDATA "kmaster-win-mgr"
 if (-not $DeployMode)  { $DeployMode  = Get-EnvValue $RealEnv "DEPLOY_MODE"   "host" }
 if (-not $DeployHost)  { $DeployHost  = Get-EnvValue $RealEnv "DEPLOY_HOST"   "localhost" }
 if (-not $DeployFrom)  { $DeployFrom  = Get-EnvValue $RealEnv "DEPLOY_FROM"   "local-repo" }
-if (-not $DeployDir)   { $DeployDir   = Get-EnvValue $RealEnv "DEPLOY_DIR"    "~/wsys" }
+if (-not $DeployDir)   { $DeployDir   = Get-EnvValue $RealEnv "DEPLOY_DIR"    $defaultDeployDir }
 if (-not $ServiceMode) { $ServiceMode = Get-EnvValue $RealEnv "SERVICE_MODE"  "nohup" }
 if (-not $DeployVersion) { $DeployVersion = Get-EnvValue $RealEnv "DEPLOY_VERSION" "latest" }
 if ($DeployMode -notin @("host", "docker")) { Die "DEPLOY_MODE 只能是 host|docker，当前: $DeployMode" }
@@ -295,19 +303,13 @@ function Do-Deploy() {
         $example = Join-Path $Dir ".env.example"
         if (-not (Test-Path $example)) { Die "缺少 .env 且无 .env.example 可生成，请手工创建 $EnvInDir" }
         Copy-Item $example $EnvInDir
-        Write-Err "已生成 $EnvInDir，但仍是占位值。请填写配置后重新 deploy。"
-        Write-Err "  wsys 服务无必填密钥（可选 WSYS_BIND_ADDR 控制绑定地址）"
-        exit 2
+        Write-Info "已从 .env.example 生成 $EnvInDir（使用默认值，无需二次填写）"
     }
 
+    # wsys 无必填密钥，直接用默认值启动
     # 端口校验（wsys 无 WECOM 必填项，仅校验端口）
     if ($Port -notmatch '^\d+$' -or [int]$Port -lt 1 -or [int]$Port -gt 65535) { Die "WSYS_PORT 必须在 1-65535 之间，当前: $Port" }
-    if ($missing.Count -gt 0) {
-        Write-Err "$EnvInDir 仍是占位值，缺少必填项: $($missing -join ', ')（模式: $mode）"
-        Write-Err "请补齐后重新执行 deploy。"
-        exit 2
-    }
-    Write-Ok "配置校验通过 | 模式: $mode | 端口: $Port"
+    Write-Ok "配置就绪（默认值）| 端口: $Port"
     $dataDir = Get-EnvValue $EnvInDir "DATA_DIR" (Join-Path $Dir "data")
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
