@@ -223,14 +223,33 @@ do_stop_nohup() {
 }
 
 do_status_nohup() {
+  local alive=0
   if [[ -f "$WB_PID_FILE" ]] && pid_alive "$(cat "$WB_PID_FILE")"; then
-    echo "active"; return 0
+    echo "active"; alive=1; return 0
   fi
   # PID 文件不可信时以端口探测为准
   if probe_alive "$WB_PORT"; then
-    echo "active (PID 文件失效，以端口 $WB_PORT 探测为准)"; return 0
+    echo "active (PID 文件失效，以端口 $WB_PORT 探测为准)"; alive=1; return 0
   fi
   echo "inactive"; return 1
+}
+
+# 输出带 token 的访问 URL（读取 server.json 中的 token）
+print_token_url() {
+  local server_json="${LOCALAPPDATA:-$HOME/AppData/Roaming}/win-systemmgr-mcp/server.json"
+  [[ -f "$server_json" ]] || { log_warn "未找到 server.json（$server_json），无法生成访问 URL"; return 0; }
+  local port token bind scheme
+  port="$(grep -oP '"port"\s*:\s*\K[0-9]+' "$server_json" | head -1)"
+  token="$(grep -oP '"token"\s*:\s*"\K[^"]+' "$server_json" | head -1)"
+  bind="$(grep -oP '"bindAddr"\s*:\s*"\K[^"]+' "$server_json" | head -1)"
+  [[ -n "$bind" ]] || bind="127.0.0.1"
+  scheme="http"
+  grep -q '"https"\s*:\s*true' "$server_json" && scheme="https"
+  if [[ -n "$port" && -n "$token" ]]; then
+    log_ok "访问 URL: $scheme://$bind:$port/?token=$token"
+  else
+    log_warn "server.json 缺少 port/token，无法生成访问 URL"
+  fi
 }
 
 do_logs_nohup() {
@@ -295,6 +314,8 @@ case "$ACTION" in
     if [[ "$st" == active* || "$st" == *"Up"* ]]; then
       body="$(curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:${WB_PORT}/api/health" 2>/dev/null || true)"
       [[ -n "$body" ]] && echo "健康检查: $body" || log_warn "服务在运行但 /api/health 无响应"
+      # 输出带 token 的访问 URL
+      print_token_url
     fi
     ;;
   logs)    $LOGS ;;

@@ -398,7 +398,29 @@ function Do-Restart() {
 function Do-Status() {
     $alive = Get-PidAlive
     $resp = Port-Probe $Port
-    if ($resp) { Write-Host "状态: active"; Write-Host "健康: $resp"; if ($alive) { Write-Host "PID: $alive" } }
+    if ($resp) {
+        Write-Host "状态: active"
+        Write-Host "健康: $resp"
+        if ($alive) { Write-Host "PID: $alive" }
+        # 从 server.json 读取 token，输出带 token 的访问 URL
+        $serverJson = Join-Path $env:LOCALAPPDATA "win-systemmgr-mcp\server.json"
+        if (Test-Path $serverJson) {
+            try {
+                $srv = Get-Content $serverJson -Raw | ConvertFrom-Json
+                $srvPort = $srv.port
+                $srvToken = $srv.token
+                $srvBind = $srv.bindAddr
+                $scheme = if ($srv.https) { "https" } else { "http" }
+                $url = "${scheme}://${srvBind}:${srvPort}/?token=${srvToken}"
+                Write-Host ""
+                Write-Host "访问 URL: $url" -ForegroundColor Green
+            } catch {
+                Write-Warn "读取 server.json 失败: $($_.Exception.Message)"
+            }
+        } else {
+            Write-Warn "未找到 server.json（$serverJson），无法生成访问 URL"
+        }
+    }
     elseif ($alive) { Write-Host "状态: active(pid)"; Write-Host "PID: $alive（端口暂无健康响应，可能启动中）" }
     else { Write-Host "状态: inactive"; exit 0 }
 }

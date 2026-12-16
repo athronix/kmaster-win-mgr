@@ -159,7 +159,7 @@ env_get() {
     fi
   fi
   # 2. 再查环境变量
-  local envval="${!key}"
+  local envval="${!key:-}"
   if [[ -n "${envval// /}" ]]; then printf '%s' "$envval"; return 0; fi
   # 3. 都没有，用默认值
   printf '%s' "$default"
