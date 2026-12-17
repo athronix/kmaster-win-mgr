@@ -75,7 +75,7 @@ wsys mcp-config
 ## 四、验证装好了
 
 ```powershell
-wsys --version          # win-systemmgr-mcp 0.1.0 (page-json 1.0)
+wsys --version          # win-systemmgr-mcp 0.2.0 (page-json 1.0)
 wsys tools              # 应列出 32 个只读工具
 wsys volumes_list       # 生成一个结果页，输出 pageUrl
 ```

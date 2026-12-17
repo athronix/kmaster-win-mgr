@@ -460,7 +460,7 @@ mod tests {
             let is_own_name = def.level_name == def.level.name();
             let is_explicit_override = matches!(
                 id.as_str(),
-                "duplicates_hardlink"
+                "duplicates_hardlink" | "browser_homepage_policy" | "browser_homepage_policy_clear" | "browser_homepage_uia_apply"
             );
             assert!(
                 is_own_name || is_explicit_override,

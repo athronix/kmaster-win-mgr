@@ -106,10 +106,9 @@ build_sdist() {
     die "未找到 wsys 二进制且无 cargo。请先在 Windows 宿主机构建（cargo build --release -p wsys）或安装 Rust 工具链"
   fi
 
-  # 打包：二进制 + GUI dist + 部署脚本 + .env.example
+  # 打包：二进制（内嵌 Web UI：assets/app.html + report.html）+ 部署脚本 + .env.example
   # 包内结构：wsys-<version>/
   #   ├── wsys.exe
-  #   ├── gui-dist/
   #   ├── scripts/deploy/ + scripts/ops/ + scripts/lib/
   #   └── .env.example
   local pkg_name="wsys-$(read_version "$src_dir/Cargo.toml")"
@@ -117,9 +116,6 @@ build_sdist() {
   local staging; staging="$out_dir/${pkg_name}"
   rm -rf "$staging"; mkdir -p "$staging"
   cp "$bin" "$staging/"
-  if [[ -d "$src_dir/gui/dist" ]]; then
-    cp -r "$src_dir/gui/dist" "$staging/gui-dist"
-  fi
   # 包含部署脚本（目标机需要 scripts/ops/service.sh 等）
   if [[ -d "$src_dir/scripts" ]]; then
     cp -r "$src_dir/scripts" "$staging/scripts"

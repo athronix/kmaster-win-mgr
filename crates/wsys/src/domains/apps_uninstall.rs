@@ -526,7 +526,7 @@ mod tests {
         let mut slot = sessions().lock().unwrap_or_else(|error| error.into_inner());
         *slot = None;
         drop(slot);
-        let result = execute(true, "test");
+        let result = execute(true, "test", &[]);
         assert!(result.is_err(), "没有计划时必须拒绝执行");
     }
 }

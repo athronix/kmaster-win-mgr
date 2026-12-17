@@ -27,6 +27,8 @@ use crate::page::model::{Item, Page, PageBuilder, PageKind, Section, Tier, Warni
 use crate::page::store::{self, JobState};
 
 const REPORT_HTML: &str = include_str!("../../../../assets/report.html");
+/// 主界面壳（类似 MangoDisk 的侧栏 + 领域页），内嵌单一 HTML、零外部依赖。
+const APP_HTML: &str = include_str!("../../../../assets/app.html");
 
 /// 页面会话 TTL（30 分钟）。
 const PAGE_SESSION_TTL_MS: u64 = 30 * 60 * 1000;
@@ -209,7 +211,8 @@ pub fn serve_with_config(
 
     let handle = ServerHandle { port, token: token.clone() };
     if open_browser {
-        open_url(&format!("{scheme}://{}:{port}/", config.bind_addr));
+        // 入口页要求 ?token=...（与 /view/{id} 相同），否则浏览器只会看到 401。
+        open_url(&format!("{scheme}://{}:{port}/?token={token}", config.bind_addr));
     }
 
     // 每个请求一个线程。
@@ -1138,52 +1141,29 @@ fn render_page(request: Request, page_id: &str) -> WsysResult<()> {
 }
 
 fn render_index(request: Request, token: &str) -> WsysResult<()> {
-    let pages = store::global().page_index();
-    let mut rows = String::new();
-    for page in &pages {
-        let id = page["pageId"].as_str().unwrap_or_default();
-        let title = html_escape(page["title"].as_str().unwrap_or_default());
-        let subtitle = html_escape(page["subtitle"].as_str().unwrap_or(""));
-        let domain = html_escape(page["domain"].as_str().unwrap_or_default());
-        let count = page["itemCount"].as_u64().unwrap_or(0);
-        let created = html_escape(page["createdAt"].as_str().unwrap_or_default());
-        rows.push_str(&format!(
-            "<tr><td><a href=\"/view/{id}?token={token}\">{title}</a><div class=\"sub\">{subtitle}</div></td>\
-             <td>{domain}</td><td class=\"num\">{count}</td><td class=\"sub\">{created}</td></tr>"
-        ));
-    }
-    if rows.is_empty() {
-        rows.push_str("<tr><td colspan=\"4\" class=\"empty\">还没有页面。运行任一扫描类工具后会出现在这里。</td></tr>");
-    }
-    let html = format!(
-        r#"<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>win-systemmgr-mcp</title>
-<style>
-body{{font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;padding:28px;background:#f6f7f9;color:#1c1f23}}
-h1{{font-size:18px;margin:0 0 4px}} .meta{{color:#6b7280;font-size:12px;margin-bottom:20px}}
-table{{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}}
-th,td{{text-align:left;padding:10px 14px;border-bottom:1px solid #f0f1f3;vertical-align:top}}
-th{{background:#fafbfc;font-size:12px;color:#6b7280;font-weight:600}}
-a{{color:#2563eb;text-decoration:none}} a:hover{{text-decoration:underline}}
-.sub{{color:#6b7280;font-size:12px}} .num{{font-variant-numeric:tabular-nums}}
-.empty{{color:#9ca3af;text-align:center;padding:36px}}
-</style></head><body>
-<h1>win-systemmgr-mcp 结果页</h1>
-<div class="meta">v{version} · 页面 {count} 个 · 所有破坏性动作都只能在此页面审批后执行</div>
-<table><thead><tr><th>页面</th><th>域</th><th>条目</th><th>创建时间</th></tr></thead><tbody>{rows}</tbody></table>
-</body></html>"#,
-        version = crate::APP_VERSION,
-        count = pages.len(),
-        rows = rows,
-    );
+    // 入口页是一个真正的应用壳：侧栏导航 + 领域页 + 内嵌结果/审批页（iframe）。
+    // 结果页仍是 /view/{id}（report.html），审批与执行只能在那边由人点击。
+    let html = app_shell_html(token);
     respond_html(request, 200, html)
 }
 
-fn html_escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
+/// 把服务端上下文注入到主界面壳里（与 report.html 的 window.__WSYS__ 约定一致）。
+/// 抽成纯函数便于单测；token 由调用方传入（已经过 query token 校验）。
+fn app_shell_html(token: &str) -> String {
+    let bootstrap = serde_json::json!({
+        "token": token,
+        "apiBase": "",
+        "version": crate::APP_VERSION,
+    });
+    let script = format!(
+        "<script>window.__WSYS__ = {};</script>",
+        serde_json::to_string(&bootstrap).unwrap_or_else(|_| "{}".to_string())
+    );
+    if APP_HTML.contains("</head>") {
+        APP_HTML.replacen("</head>", &format!("{script}\n</head>"), 1)
+    } else {
+        format!("{script}\n{APP_HTML}")
+    }
 }
 
 // ── plumbing ────────────────────────────────────────────────────────────────
@@ -1332,4 +1312,27 @@ pub fn capability_page(domain: &str, tool: &str, title: &str, reason: &str) -> W
         )
         .build()
         .map_err(WsysError::internal)
+}
+#[cfg(test)]
+mod tests {
+    use super::app_shell_html;
+
+    #[test]
+    fn app_shell_injects_bootstrap_and_keeps_markup() {
+        let html = app_shell_html("deadbeef");
+        assert!(html.contains("window.__WSYS__"), "bootstrap script injected");
+        assert!(html.contains("\"token\":\"deadbeef\""), "token present");
+        assert!(html.contains("\"apiBase\":\"\""), "apiBase present");
+        assert!(html.contains("系统管家"), "app shell markup present");
+        assert!(html.contains("id=\"nav\""), "nav mount point present");
+        // 注入必须只在 head 出现一次
+        assert_eq!(html.matches("window.__WSYS__ =").count(), 1);
+    }
+
+    #[test]
+    fn app_shell_escapes_token_in_json_context() {
+        let html = app_shell_html("a\"b");
+        // serde_json 会把引号转义为 \"
+        assert!(html.contains("a\\\"b"), "token must be JSON-escaped");
+    }
 }

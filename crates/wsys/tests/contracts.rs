@@ -406,13 +406,13 @@ fn g2_locked_items_lose_every_destructive_action() {
     use wsys::page::model::{Item, PageBuilder, PageKind, Section, Tier};
 
     let page = PageBuilder::new("probe", "g2_probe", PageKind::Scan, "G2 探针")
-        .action("analysis_delete")
+        .action("cleanup_apply")
         .action("reveal_path")
         .section(
             Section::new("s", "s", Tier::Blue).item(
                 Item::new("item:locked", "受保护目录")
                     .path("C:\\Windows".to_string())
-                    .action("analysis_delete")
+                    .action("cleanup_apply")
                     .action("reveal_path")
                     .readonly("属于本产品自身数据"),
             ),
@@ -422,7 +422,7 @@ fn g2_locked_items_lose_every_destructive_action() {
 
     let item = &page.sections[0].items[0];
     assert!(
-        !item.actions.iter().any(|a| a == "analysis_delete"),
+        !item.actions.iter().any(|a| a == "cleanup_apply"),
         "只读条目不该保留破坏性动作，实际：{:?}",
         item.actions
     );
@@ -458,8 +458,9 @@ fn g2_blocked_items_without_readonly_reason_are_also_locked() {
 }
 
 #[test]
-fn g2_items_with_a_path_always_get_a_locate_action() {
-    // 有路径就必须能定位：这是唯一不改变系统的快捷操作，缺了它用户只能自己翻目录。
+fn g2_items_with_a_path_keep_path_and_do_not_auto_inject_reveal() {
+    // 「定位」已并入「查看」：渲染层（report.html）对有 path 的条目自动给出「查看」
+    // 入口，模型层不再向每个条目自动塞 reveal_path（那条会变成噪音按钮）。
     use wsys::page::model::{Item, PageBuilder, PageKind, Section, Tier};
 
     let page = PageBuilder::new("probe", "g2_probe3", PageKind::Scan, "G2 探针3")
@@ -473,9 +474,10 @@ fn g2_items_with_a_path_always_get_a_locate_action() {
         .expect("页面应构建成功");
 
     let item = &page.sections[0].items[0];
+    assert_eq!(item.path.as_deref(), Some("C:\\Windows\\Temp"));
     assert!(
-        item.actions.iter().any(|a| a == "reveal_path"),
-        "有路径的条目应自动获得定位动作，实际：{:?}",
+        !item.actions.iter().any(|a| a == "reveal_path"),
+        "渲染层负责「查看」，模型层不应自动注入 reveal_path，实际：{:?}",
         item.actions
     );
 }

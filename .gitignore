@@ -5,10 +5,6 @@ target-build/
 *.pdb
 *.dSYM
 
-# GUI
-gui/node_modules/
-gui/dist/
-
 # 日志与临时文件
 *.log
 build.log

@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统管家 · kmaster-win-mgr</title>
+<style>
+  :root {
+    --bg: #f7f1e7;
+    --sidebar: #f1e7d7;
+    --card: #fffdf9;
+    --card-2: #fbf5ea;
+    --ink: #2a211a;
+    --ink-2: #5e4f41;
+    --muted: #8b7a67;
+    --line: #e7d9c6;
+    --brand: #d9610f;
+    --brand-2: #ef7f24;
+    --brand-soft: #fbe6d1;
+    --brand-ink: #ffffff;
+    --green: #2e9e4f;
+    --green-soft: #e7f5e9;
+    --red: #d33f3f;
+    --red-soft: #fbe9e9;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(60, 40, 20, .05), 0 8px 24px rgba(60, 40, 20, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1814;
+      --sidebar: #231d17;
+      --card: #2a231c;
+      --card-2: #322a22;
+      --ink: #f1e8dc;
+      --ink-2: #cbbcaa;
+      --muted: #a08f7c;
+      --line: #3b3127;
+      --brand: #f08a2e;
+      --brand-2: #ff9c46;
+      --brand-soft: #4a3524;
+      --brand-ink: #1c1208;
+      --green: #6fce86;
+      --green-soft: #1f3626;
+      --red: #ff8080;
+      --red-soft: #3d2222;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.55 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { display: flex; height: 100vh; }
+
+  /* ── sidebar ── */
+  .sidebar {
+    width: 234px; flex: 0 0 234px; background: var(--sidebar);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column;
+    padding: 14px 10px 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--brand-2), var(--brand));
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 17px; flex: 0 0 34px;
+  }
+  .brand-name { font-weight: 650; font-size: 14px; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .nav { flex: 1; overflow: auto; padding: 4px 2px; }
+  .nav-group {
+    font-size: 11px; color: var(--muted); padding: 10px 10px 4px;
+    letter-spacing: .04em;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    border: 0; background: transparent; color: var(--ink-2);
+    padding: 8px 10px; border-radius: 10px; font-size: 13.5px;
+    cursor: pointer; text-align: left; font-family: inherit;
+  }
+  .nav-item:hover { background: var(--card-2); color: var(--ink); }
+  .nav-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .sidebar-foot { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+  /* ── workspace ── */
+  .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    height: 52px; flex: 0 0 52px; display: flex; align-items: center; gap: 12px;
+    padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--bg);
+  }
+  .topbar-title { font-weight: 650; font-size: 14.5px; }
+  .topbar-right {
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; flex: none; }
+  .status-dot.ok { background: var(--green); }
+  .status-dot.bad { background: var(--red); }
+
+  .main { flex: 1; overflow: auto; padding: 22px; }
+  .main-inner { max-width: 1080px; margin: 0 auto; }
+
+  /* ── page head / cards ── */
+  .page-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+  .page-head-icon {
+    width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px;
+    background: var(--brand-soft); color: var(--brand);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .page-head h2 { margin: 0 0 2px; font-size: 19px; }
+  .page-desc { margin: 0; color: var(--muted); font-size: 13px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .card-head {
+    display: flex; align-items: center; padding: 12px 16px;
+    border-bottom: 1px solid var(--line); font-size: 13px;
+    font-weight: 600; color: var(--ink-2);
+  }
+  .card-head .grow { flex: 1; }
+  .scan-card { padding: 16px 18px; margin-bottom: 14px; }
+  .form-actions { display: flex; align-items: center; gap: 10px; }
+
+  /* ── fields ── */
+  .fields { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 12px; }
+  .field {
+    display: flex; flex-direction: column; gap: 5px;
+    min-width: 220px; flex: 1 1 260px; font-size: 12.5px; color: var(--ink-2);
+  }
+  .field-label { font-weight: 500; }
+  .field input[type=text], .field input[type=number], .field select {
+    height: 34px; padding: 0 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--card-2); color: var(--ink);
+    font: inherit; font-size: 13px; width: 100%;
+  }
+  .field input:focus, .field select:focus {
+    outline: 2px solid var(--brand-soft); border-color: var(--brand);
+  }
+  .field-hint { color: var(--muted); font-size: 11.5px; }
+  .field-check { flex: 0 1 auto; min-width: 0; align-self: flex-end; padding-bottom: 8px; }
+  .field-check-row { display: flex; align-items: center; gap: 7px; }
+  .field-check input { width: 15px; height: 15px; accent-color: var(--brand); }
+
+  /* ── buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 14px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    font: inherit; font-size: 13px; cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { background: var(--card-2); }
+  .btn-primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  .btn-primary:hover { background: var(--brand-2); }
+  .btn-primary:disabled { opacity: .6; cursor: default; }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  .btn-ghost { background: transparent; }
+
+  /* ── result iframe ── */
+  .result-card { overflow: hidden; }
+  .result-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-bottom: 1px solid var(--line);
+    background: var(--card-2); font-size: 12.5px; color: var(--ink-2);
+  }
+  .result-head .grow { flex: 1; }
+  .result-frame {
+    display: block; width: 100%; border: 0; background: var(--card);
+    height: calc(100vh - 300px); min-height: 460px;
+  }
+  .error-box {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    background: var(--red-soft); color: var(--red); font-size: 12.5px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* ── pages list ── */
+  .page-row { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .page-row:first-child { border-top: 0; }
+  .page-row-main { flex: 1; min-width: 0; }
+  .page-row-title { font-weight: 600; font-size: 13.5px; }
+  .page-row-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .page-row-time { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .page-row-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ── settings kv ── */
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; padding: 14px 16px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-all; }
+  .about-text { padding: 14px 16px; font-size: 13px; color: var(--ink-2); line-height: 1.85; }
+
+  @media (max-width: 820px) {
+    .sidebar { width: 64px; flex-basis: 64px; padding: 14px 6px 10px; }
+    .brand-text, .nav-group, .nav-item span:not(.icon) { display: none; }
+    .nav-item { justify-content: center; padding: 9px 0; }
+    .brand { justify-content: center; padding: 6px 0 14px; }
+    .main { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-badge">K</div>
+      <div class="brand-text">
+        <div class="brand-name">系统管家</div>
+        <div class="brand-sub">kmaster-win-mgr</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidebar-foot" id="sidebarFoot"></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-title" id="tbTitle">磁盘清理</div>
+      <div class="topbar-right">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">连接中…</span>
+      </div>
+    </header>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<noscript>本界面需要启用 JavaScript。</noscript>
+<script>
+(function () {
+  'use strict';
+
+  var CTX = window.__WSYS__ || {};
+  var TOKEN = CTX.token || '';
+  var API_BASE = String(CTX.apiBase || '').replace(/\/+$/, '');
+
+  // ── icons (inline SVG, stroke=currentColor) ─────────────────────────────
+  var ICONS = {
+    clean: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
+    large: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
+    duplicates: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>',
+    analysis: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M12 3v9h9"/>',
+    volumes: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    privacy: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    apps: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+    startup: '<path d="M12 3v9"/><path d="M7 6a8 8 0 1 0 10 0"/>',
+    optimize: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    maintenance: '<path d="M14 6a4 4 0 0 0-5 5L4 16v4h4l5-5a4 4 0 0 0 5-5l-3 1-2-2z"/>',
+    browser: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    explorer: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    leftovers: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12l8-4M12 12v8M12 12L4 8"/>',
+    pages: '<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+  };
+
+  // ── tiny DOM helpers ────────────────────────────────────────────────────
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === false || v == null) return;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+        else el.setAttribute(k, v === true ? '' : v);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+
+  function icon(name) {
+    var span = document.createElement('span');
+    span.className = 'icon';
+    span.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+    return span;
+  }
+
+  // ── API ─────────────────────────────────────────────────────────────────
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { 'Accept': 'application/json' };
+    if (TOKEN) headers['X-WSYS-Token'] = TOKEN;
+    var init = { method: opts.method || 'GET', headers: headers, cache: 'no-store' };
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    return fetch(API_BASE + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { if (text) data = JSON.parse(text); } catch (e) { /* non-json */ }
+        if (!res.ok) {
+          var msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+          throw new Error(msg);
+        }
+        return data;
+      });
+    });
+  }
+
+  function splitList(s) {
+    if (!s) return [];
+    return String(s).split(/[,，\n\r]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function formatUptime(secs) {
+    secs = Number(secs);
+    if (!isFinite(secs) || secs < 0) return '—';
+    var d = Math.floor(secs / 86400);
+    var hh = Math.floor((secs % 86400) / 3600);
+    var mm = Math.floor((secs % 3600) / 60);
+    var ss = Math.floor(secs % 60);
+    if (d > 0) return d + ' 天 ' + hh + ' 小时';
+    if (hh > 0) return hh + ' 小时 ' + mm + ' 分钟';
+    if (mm > 0) return mm + ' 分钟 ' + ss + ' 秒';
+    return ss + ' 秒';
+  }
+
+  // ── domain pages ────────────────────────────────────────────────────────
+  var PAGES = {
+    cleanup: {
+      label: '磁盘清理', icon: 'clean',
+      desc: '扫描可清理的缓存、日志、构建产物。清理不可恢复，需要在结果页中勾选并确认。',
+      tool: 'cleanup_scan',
+      fields: [
+        { key: 'volumes', label: '扫描卷（可选）', placeholder: '留空 = 用户目录与系统缓存，例如 C:\\, D:\\', hint: '多个卷用逗号分隔' }
+      ],
+      buildArgs: function (v) {
+        var a = {}, vols = splitList(v.volumes);
+        if (vols.length) a.volumes = vols;
+        return a;
+      }
+    },
+    largefiles: {
+      label: '大文件', icon: 'large',
+      desc: '找出超过阈值的大文件；在结果页中可勾选后删除，或打开所在位置。',
+      tool: 'large_files_scan',
+      fields: [
+        { key: 'roots', label: '扫描目录（可选）', placeholder: '留空 = 用户目录；多个路径用逗号或换行分隔' },
+        { key: 'minMb', label: '最小文件大小 (MiB)', type: 'number', default: '100' }
+      ],
+      buildArgs: function (v) {
+        var a = {}, roots = splitList(v.roots);
+        if (roots.length) a.roots = roots;
+        var mb = Number(v.minMb);
+        if (isFinite(mb) && mb > 0) a.minimumBytes = Math.round(mb * 1048576);
+        return a;
+      }
+    },
+    duplicates: {
+      label: '重复文件', icon: 'duplicates',
+      desc: '找出内容完全相同的重复文件；每组会锁定一个保留项，由人在结果页中确认后删除其余。',
+      tool: 'duplicates_scan',
+      fields: [
+        { key: 'paths', label: '扫描目录（可选）', placeholder: '留空 = 用户目录；多个路径用逗号或换行分隔' },
+        { key: 'minKb', label: '最小文件大小 (KiB)', type: 'number', default: '1' }
+      ],
+      buildArgs: function (v) {
+        var a = {}, paths = splitList(v.paths);
+        if (paths.length) a.paths = paths;
+        var kb = Number(v.minKb);
+        if (isFinite(kb) && kb > 0) a.minimumBytes = Math.round(kb * 1024);
+        return a;
+      }
+    },
+    analysis: {
+      label: '磁盘分析', icon: 'analysis',
+      desc: '按目录分析占用空间，逐层下钻查看大目录。',
+      tool: 'analysis_scan',
+      fields: [
+        { key: 'path', label: '分析目录', placeholder: '例如 C:\\Users\\你的用户名', required: true },
+        { key: 'scanMode', label: '扫描模式', type: 'select', default: 'standard', options: [['standard', '标准（逻辑大小）'], ['fast', '快速（已分配大小）']] },
+        { key: 'refresh', label: '丢弃缓存重新扫描', type: 'checkbox' }
+      ],
+      buildArgs: function (v) {
+        var a = { path: String(v.path || '').trim() };
+        if (v.scanMode) a.scanMode = v.scanMode;
+        if (v.refresh) a.refresh = true;
+        return a;
+      }
+    },
+    volumes: {
+      label: '磁盘卷', icon: 'volumes',
+      desc: '查看本机磁盘卷的容量与可用空间。',
+      tool: 'volumes_list',
+      fields: []
+    },
+    privacy: {
+      label: '隐私痕迹', icon: 'privacy',
+      desc: '扫描浏览器活动、账号状态、应用活动与系统活动痕迹。清除前先生成计划，再由人确认。',
+      tool: 'privacy_scan',
+      fields: [
+        { key: 'timeRange', label: '时间范围', type: 'select', default: 'allTime', options: [['allTime', '全部'], ['lastSevenDays', '近 7 天'], ['today', '今天'], ['lastHour', '最近 1 小时']] }
+      ],
+      buildArgs: function (v) { return { timeRange: v.timeRange || 'allTime' }; }
+    },
+    apps: {
+      label: '应用卸载', icon: 'apps',
+      desc: '列出可卸载应用（含运行状态与受阻原因）；卸载不可逆，需在计划页确认。',
+      tool: 'apps_uninstall_scan',
+      fields: []
+    },
+    startup: {
+      label: '启动项', icon: 'startup',
+      desc: '扫描开机自启项（注册表 / 启动文件夹 / 计划任务 / 服务等），按风险分组，由人选择禁用、启用或移除。',
+      tool: 'startup_scan',
+      fields: []
+    },
+    optimize: {
+      label: '系统优化', icon: 'optimize',
+      desc: '扫描可优化的系统设置项（性能 / 效率 / 隐私 / 存储 / 游戏 / 外观）。',
+      tool: 'settings_scan',
+      fields: []
+    },
+    maintenance: {
+      label: '系统维护', icon: 'maintenance',
+      desc: '扫描系统维护任务（网络 / 界面 / 系统修复），按分类处理。',
+      tool: 'maintenance_scan',
+      fields: []
+    },
+    browser: {
+      label: '浏览器主页', icon: 'browser',
+      desc: '读取各浏览器（Chrome / Edge / Brave / Vivaldi / Opera / Firefox）的默认首页配置。',
+      tool: 'browser_homepage_scan',
+      fields: []
+    },
+    explorer: {
+      label: '资源管理器', icon: 'explorer',
+      desc: '外观与资源管理器相关设置：右键菜单、文件扩展名、隐藏文件、紧凑模式等。',
+      tool: 'explorer_scan',
+      fields: [
+        { key: 'includeTaskbar', label: '包含任务栏相关项', type: 'checkbox' }
+      ],
+      buildArgs: function (v) { return v.includeTaskbar ? { includeTaskbar: true } : {}; }
+    },
+    leftovers: {
+      label: '应用残留', icon: 'leftovers',
+      desc: '扫描已卸载应用的残留。Windows 上默认只返回能力报告，勾选后才实际扫描磁盘。',
+      tool: 'leftovers_scan',
+      fields: [
+        { key: 'probe', label: '实际扫描磁盘（约 40 秒）', type: 'checkbox' }
+      ],
+      buildArgs: function (v) { return v.probe ? { probe: true } : {}; }
+    }
+  };
+
+  var NAV = [
+    { group: '存储', items: ['cleanup', 'largefiles', 'duplicates', 'analysis', 'volumes'] },
+    { group: '隐私', items: ['privacy'] },
+    { group: '系统', items: ['apps', 'startup', 'optimize', 'maintenance', 'browser', 'explorer', 'leftovers'] }
+  ];
+
+  var state = { current: 'cleanup' };
+
+  // ── sidebar ─────────────────────────────────────────────────────────────
+  function navButton(id, label, ic, foot) {
+    var btn = h('button', { class: 'nav-item' + (foot ? ' foot-item' : ''), type: 'button', 'data-id': id },
+      icon(ic), h('span', { text: label }));
+    btn.addEventListener('click', function () { showPage(id); });
+    return btn;
+  }
+
+  function renderNav() {
+    var nav = document.getElementById('nav');
+    nav.innerHTML = '';
+    NAV.forEach(function (g) {
+      nav.appendChild(h('div', { class: 'nav-group', text: g.group }));
+      g.items.forEach(function (id) {
+        nav.appendChild(navButton(id, PAGES[id].label, PAGES[id].icon, false));
+      });
+    });
+    var foot = document.getElementById('sidebarFoot');
+    foot.innerHTML = '';
+    foot.appendChild(navButton('pages', '结果页', 'pages', true));
+    foot.appendChild(navButton('settings', '设置', 'settings', true));
+  }
+
+  // ── result card (iframe to /view/{id}) ──────────────────────────────────
+  function buildResultCard() {
+    var title = h('span', { class: 'grow', id: 'resultTitle', text: '检查结果' });
+    var open = h('a', { class: 'btn btn-ghost btn-sm', target: '_blank', rel: 'noopener', text: '新窗口打开' });
+    var close = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: '关闭结果' });
+    var frame = h('iframe', { class: 'result-frame', id: 'resultFrame', title: '结果页' });
+    var card = h('div', { class: 'result-card card', id: 'resultCard', hidden: true },
+      h('div', { class: 'result-head' }, title, open, close),
+      frame
+    );
+    close.addEventListener('click', function () {
+      card.hidden = true;
+      frame.src = 'about:blank';
+    });
+    return card;
+  }
+
+  function showResult(pageId, label) {
+    var card = document.getElementById('resultCard');
+    var frame = document.getElementById('resultFrame');
+    if (!card || !frame) return;
+    var url = '/view/' + encodeURIComponent(pageId) + '?token=' + encodeURIComponent(TOKEN);
+    frame.src = url;
+    var open = card.querySelector('a');
+    if (open) open.href = url;
+    var t = document.getElementById('resultTitle');
+    if (t) t.textContent = (label ? label + ' · ' : '') + '结果页';
+    card.hidden = false;
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── fields ──────────────────────────────────────────────────────────────
+  function makeField(f, inputs) {
+    var input;
+    if (f.type === 'checkbox') {
+      input = h('input', { type: 'checkbox', id: 'f_' + f.key });
+      if (f.default) input.checked = true;
+    } else if (f.type === 'select') {
+      input = h('select', { id: 'f_' + f.key });
+      (f.options || []).forEach(function (o) { input.appendChild(h('option', { value: o[0], text: o[1] })); });
+      if (f.default) input.value = f.default;
+    } else {
+      input = h('input', { type: f.type === 'number' ? 'number' : 'text', id: 'f_' + f.key, placeholder: f.placeholder || '' });
+      if (f.default !== undefined) input.value = String(f.default);
+      if (f.required) input.required = true;
+    }
+    inputs[f.key] = input;
+    if (f.type === 'checkbox') {
+      return h('label', { class: 'field field-check', for: 'f_' + f.key },
+        h('span', { class: 'field-check-row' }, input, h('span', { class: 'field-label', text: f.label })),
+        f.hint ? h('span', { class: 'field-hint', text: f.hint }) : null
+      );
+    }
+    return h('label', { class: 'field', for: 'f_' + f.key },
+      h('span', { class: 'field-label', text: f.label }),
+      input,
+      f.hint ? h('span', { class: 'field-hint', text: f.hint }) : null
+    );
+  }
+
+  // ── domain page ─────────────────────────────────────────────────────────
+  function renderDomainPage(id) {
+    var def = PAGES[id];
+    var main = document.getElementById('main');
+    main.innerHTML = '';
+    var wrap = h('div', { class: 'main-inner' });
+    wrap.appendChild(h('div', { class: 'page-head' },
+      h('div', { class: 'page-head-icon' }, icon(def.icon)),
+      h('div', null,
+        h('h2', { text: def.label }),
+        h('p', { class: 'page-desc', text: def.desc })
+      )
+    ));
+
+    var inputs = {};
+    var fields = h('div', { class: 'fields' });
+    (def.fields || []).forEach(function (f) { fields.appendChild(makeField(f, inputs)); });
+    if (!(def.fields || []).length) fields.appendChild(h('div', { class: 'field-hint', text: '该扫描不需要额外参数，点击开始即可。' }));
+
+    var scanBtn = h('button', { type: 'submit', class: 'btn btn-primary', text: def.scanLabel || '开始扫描' });
+    var errBox = h('div', { class: 'error-box', hidden: true });
+    var form = h('form', { class: 'scan-card card' },
+      fields,
+      h('div', { class: 'form-actions' }, scanBtn),
+      errBox
+    );
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!form.reportValidity()) return;
+      scanBtn.disabled = true;
+      scanBtn.textContent = '扫描中…';
+      errBox.hidden = true;
+      var raw = {};
+      (def.fields || []).forEach(function (f) {
+        var el = inputs[f.key];
+        raw[f.key] = f.type === 'checkbox' ? el.checked : el.value;
+      });
+      var args = def.buildArgs ? def.buildArgs(raw) : {};
+      api('/api/tool', { method: 'POST', body: { name: def.tool, args: args } }).then(function (res) {
+        if (!res || !res.pageId) throw new Error('工具未返回页面 ID');
+        showResult(res.pageId, def.label);
+      }).catch(function (e) {
+        errBox.textContent = '扫描失败：' + (e && e.message ? e.message : e);
+        errBox.hidden = false;
+      }).then(function () {
+        scanBtn.disabled = false;
+        scanBtn.textContent = def.scanLabel || '开始扫描';
+      });
+    });
+
+    wrap.appendChild(form);
+    wrap.appendChild(buildResultCard());
+    main.appendChild(wrap);
+  }
+
+  // ── pages page ──────────────────────────────────────────────────────────
+  function renderPagesPage() {
+    var main = document.getElementById('main');
+    main.innerHTML = '';
+    var wrap = h('div', { class: 'main-inner' });
+    wrap.appendChild(h('div', { class: 'page-head' },
+      h('div', { class: 'page-head-icon' }, icon('pages')),
+      h('div', null,
+        h('h2', { text: '结果页' }),
+        h('p', { class: 'page-desc', text: '扫描工具生成的结果页保存在服务内存中（最多 64 个），重启服务后清空。' })
+      )
+    ));
+    var list = h('div', { class: 'page-list' });
+    var refreshBtn = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: '刷新' });
+    var card = h('div', { class: 'card', style: 'margin-bottom:14px' },
+      h('div', { class: 'card-head' }, h('span', { class: 'grow', text: '全部结果页' }), refreshBtn),
+      list
+    );
+    wrap.appendChild(card);
+    wrap.appendChild(buildResultCard());
+    main.appendChild(wrap);
+
+    function load() {
+      list.innerHTML = '';
+      list.appendChild(h('div', { class: 'empty', text: '加载中…' }));
+      api('/api/pages').then(function (pages) {
+        list.innerHTML = '';
+        pages = pages || [];
+        if (!pages.length) {
+          list.appendChild(h('div', { class: 'empty', text: '还没有结果页。运行任一扫描后会自动生成。' }));
+          return;
+        }
+        pages.forEach(function (p) {
+          var url = '/view/' + encodeURIComponent(p.pageId) + '?token=' + encodeURIComponent(TOKEN);
+          var meta = [p.domain, (p.itemCount != null ? p.itemCount + ' 项' : ''), p.tool].filter(Boolean).join(' · ');
+          var row = h('div', { class: 'page-row' },
+            h('div', { class: 'page-row-main' },
+              h('div', { class: 'page-row-title', text: p.title || p.pageId }),
+              h('div', { class: 'page-row-sub', text: meta }),
+              h('div', { class: 'page-row-time', text: ((p.subtitle || '') + '  ' + (p.createdAt || '')).trim() })
+            ),
+            h('div', { class: 'page-row-actions' },
+              h('button', { class: 'btn btn-sm', type: 'button', text: '查看', onclick: function () { showResult(p.pageId, p.title); } }),
+              h('a', { class: 'btn btn-ghost btn-sm', href: url, target: '_blank', rel: 'noopener', text: '新窗口' })
+            )
+          );
+          list.appendChild(row);
+        });
+      }).catch(function (e) {
+        list.innerHTML = '';
+        list.appendChild(h('div', { class: 'empty', text: '加载失败：' + (e && e.message ? e.message : e) }));
+      });
+    }
+    refreshBtn.addEventListener('click', load);
+    load();
+  }
+
+  // ── settings page ───────────────────────────────────────────────────────
+  function renderSettingsPage() {
+    var main = document.getElementById('main');
+    main.innerHTML = '';
+    var wrap = h('div', { class: 'main-inner' });
+    wrap.appendChild(h('div', { class: 'page-head' },
+      h('div', { class: 'page-head-icon' }, icon('settings')),
+      h('div', null,
+        h('h2', { text: '设置' }),
+        h('p', { class: 'page-desc', text: '服务连接信息与安全说明' })
+      )
+    ));
+    var kv = h('dl', { class: 'kv' });
+    wrap.appendChild(h('div', { class: 'card', style: 'margin-bottom:14px' },
+      h('div', { class: 'card-head' }, h('span', { class: 'grow', text: '服务信息' })),
+      kv
+    ));
+    wrap.appendChild(h('div', { class: 'card' },
+      h('div', { class: 'card-head' }, h('span', { class: 'grow', text: '关于与安全说明' })),
+      h('div', { class: 'about-text' },
+        h('div', { text: 'kmaster-win-mgr（wsys）— 单进程 Windows 系统管家：MCP stdio · 本地页面服务 · CLI。' }),
+        h('div', { text: '扫描均为只读；清理、卸载、修改启动项等破坏性动作必须由用户在结果页中勾选、审批并点击执行。' }),
+        h('div', { text: '服务默认只绑定回环地址；访问需要本次启动的 token（已随 URL 携带）。' })
+      )
+    ));
+    main.appendChild(wrap);
+
+    function addRow(k, v) {
+      kv.appendChild(h('dt', { text: k }));
+      kv.appendChild(h('dd', { text: v }));
+    }
+    addRow('版本', CTX.version || '—');
+    addRow('地址', location.origin);
+    addRow('服务状态', '已连接（token 已通过）');
+
+    api('/api/health').then(function (s) {
+      addRow('PID', s.pid != null ? String(s.pid) : '—');
+      addRow('绑定地址', s.bindAddr || '—');
+      addRow('HTTPS', s.https ? '是' : '否');
+      addRow('页面 schema', s.schema || '—');
+    }).catch(function () {});
+
+    api('/status').then(function (s) {
+      addRow('运行时长', formatUptime(s.uptimeSecs));
+      addRow('结果页数量', s.pages != null ? String(s.pages) : '—');
+    }).catch(function () {});
+  }
+
+  // ── navigation ──────────────────────────────────────────────────────────
+  function showPage(id) {
+    if (!PAGES[id] && id !== 'pages' && id !== 'settings') id = 'cleanup';
+    state.current = id;
+    document.querySelectorAll('.nav-item').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-id') === id);
+    });
+    var title = id === 'pages' ? '结果页' : id === 'settings' ? '设置' : PAGES[id].label;
+    document.getElementById('tbTitle').textContent = title;
+    document.title = title + ' · 系统管家';
+    try { history.replaceState(null, '', location.pathname + location.search + '#/' + id); } catch (e) { /* ignore */ }
+    if (id === 'pages') { renderPagesPage(); return; }
+    if (id === 'settings') { renderSettingsPage(); return; }
+    renderDomainPage(id);
+  }
+
+  // ── health polling ──────────────────────────────────────────────────────
+  function startHealth() {
+    function tick() {
+      api('/api/health').then(function (s) {
+        document.getElementById('statusDot').className = 'status-dot ok';
+        document.getElementById('statusText').textContent = '服务在线 · v' + (s.version || '?');
+      }).catch(function () {
+        document.getElementById('statusDot').className = 'status-dot bad';
+        document.getElementById('statusText').textContent = '连接丢失';
+      });
+    }
+    tick();
+    setInterval(tick, 5000);
+  }
+
+  // ── boot ────────────────────────────────────────────────────────────────
+  renderNav();
+  startHealth();
+  var initial = (location.hash || '').replace(/^#\/?/, '');
+  showPage(initial && (PAGES[initial] || initial === 'pages' || initial === 'settings') ? initial : 'cleanup');
+})();
+</script>
+</body>
+</html>

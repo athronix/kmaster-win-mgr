@@ -260,10 +260,6 @@ function Install-FromSdist() {
     # 复制二进制
     Copy-Item $binSrc (Join-Path $tmp "wsys.exe") -Force
 
-    # 复制 GUI dist（如有）
-    $guiDist = Join-Path $ProjectRoot "gui\dist"
-    if (Test-Path $guiDist) { Copy-Item $guiDist (Join-Path $tmp "gui-dist") -Recurse -Force }
-
     # 复制部署脚本
     $scriptsSrc = Join-Path $ProjectRoot "scripts"
     if (Test-Path $scriptsSrc) { Copy-Item $scriptsSrc (Join-Path $tmp "scripts") -Recurse -Force }
@@ -272,29 +268,35 @@ function Install-FromSdist() {
     $envExample = Join-Path $ProjectRoot ".env.example"
     if (Test-Path $envExample) { Copy-Item $envExample (Join-Path $tmp ".env.example") -Force }
 
-    # 停旧实例（若有），保留 .env 与 data
-    $oldEnv = Join-Path $Dir ".env"; $envBackup = $null
-    if (Test-Path $oldEnv) {
-        $envBackup = Join-Path $tmp ".env.keep"
-        Copy-Item $oldEnv $envBackup
-    }
-    $oldData = Join-Path $Dir "data"; $dataBackup = $null
-    if (Test-Path $oldData) {
-        $dataBackup = Join-Path $tmp ".data.keep"
-        Move-Item $oldData $dataBackup
-    }
+    # 停旧实例（若有），保留 .env 与 data。
+    # 注意：备份目录必须在 $tmp 之外 —— $tmp 之后会被 Move 成 $Dir，
+    # 原先用 $tmp/.env.keep 会在 move 后失效（路径不存在）。
+    $keep = Join-Path $env:TEMP ("wsys-keep-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $keep -Force | Out-Null
+    $oldEnv = Join-Path $Dir ".env"
+    $hasEnv = Test-Path $oldEnv
+    $envBackup = Join-Path $keep ".env"
+    if ($hasEnv) { Copy-Item $oldEnv $envBackup -Force }
+    $oldData = Join-Path $Dir "data"
+    $hasData = Test-Path $oldData
+    $dataBackup = Join-Path $keep "data"
+    if ($hasData) { Move-Item $oldData $dataBackup -Force }
     if (Test-Path $Dir) { Remove-Item $Dir -Recurse -Force }
     Move-Item $tmp $Dir
-    if ($envBackup) { Copy-Item $envBackup (Join-Path $Dir ".env") -Force }
-    if ($dataBackup) { Move-Item $dataBackup (Join-Path $Dir "data") }
+    if ($hasEnv) { Copy-Item $envBackup (Join-Path $Dir ".env") -Force }
+    if ($hasData) { Move-Item $dataBackup (Join-Path $Dir "data") }
+    Remove-Item $keep -Recurse -Force -ErrorAction SilentlyContinue
 
     # wsys 二进制自包含，无需 Python/venv
     Write-Ok "代码就位于 $Dir（wsys 二进制自包含，无需额外依赖）"
 }
 
 function Do-Deploy() {
-    # 目录不存在：从产物全新安装（对齐 bash 安装器流程）
-    if (-not (Test-Path $Dir)) { Install-FromSdist }
+    # 每次部署都从项目产物重新安装（升级也走这里）。
+    # Windows 上运行中的 exe 会被文件锁占用，所以先停旧实例再覆盖；
+    # Install-FromSdist 会保留已有的 .env 与 data/。
+    Stop-Instance $Port
+    Install-FromSdist
     if (-not (Test-Path $WsysBin)) { Die "wsys 二进制缺失: $WsysBin（请确认产物包含 wsys.exe）" }
     # 安装/复用后刷新读取（新 .env 可能刚由 example 生成）
     $global:Port = Get-EnvValue $EnvInDir "WSYS_PORT" "7711"
