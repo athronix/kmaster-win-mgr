@@ -111,7 +111,8 @@ build_sdist() {
   #   ├── wsys.exe
   #   ├── scripts/deploy/ + scripts/ops/ + scripts/lib/
   #   └── .env.example
-  local pkg_name="wsys-$(read_version "$src_dir/Cargo.toml")"
+  # 读应用 crate 的版本（根 Cargo.toml 的 version 是 vendored MangoDisk 的 2.x，不是本应用的版本）
+  local pkg_name="wsys-$(read_version "$src_dir/crates/wsys/Cargo.toml")"
   local pkg="$out_dir/${pkg_name}.tar.gz"
   local staging; staging="$out_dir/${pkg_name}"
   rm -rf "$staging"; mkdir -p "$staging"
